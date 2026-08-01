@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>ເກມບິງໂກອອນໄລນ໌ ເທບຈຸດຕິ (REALTIME MULTIPLAYER)</title>
+    
+    <!-- 💥 Firebase Realtime Database SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --panel-bg: #ffffff;
+            --text-color: #202124;
+            --border-color: #dadce0;
+            --card-box-bg: #fafafa;
+            --cell-bg: #ffffff;
+            --history-bg: #eee;
+            --history-text: #555;
+            --blue-header-bg: linear-gradient(180deg, #1a73e8, #1557b0);
+            --red-header-bg: linear-gradient(180deg, #d93025, #a50e0e);
+        }
+
+        body.dark-mode {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --border-color: #333333;
+            --card-box-bg: #282828;
+            --cell-bg: #2d2d2d;
+            --history-bg: #333333;
+            --history-text: #aaa;
+            --blue-header-bg: linear-gradient(180deg, #1557b0, #0d3c7d);
+            --red-header-bg: linear-gradient(180deg, #a50e0e, #6e0000);
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Phetsarath OT', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 8px;
+            overflow-x: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .assistant-container {
+            background: linear-gradient(135deg, #e8f0fe, #c2e7ff);
+            border: 2px solid #a8c7fa;
+            padding: 8px 12px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+        }
+
+        body.dark-mode .assistant-container {
+            background: linear-gradient(135deg, #0d325a, #001d3d);
+            border-color: #004b8d;
+        }
+
+        .switch-label { font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+        .switch { position: relative; display: inline-block; width: 46px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .3s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background-color: #34a853; }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .search-container {
+            background: linear-gradient(135deg, #fff3cd, #ffe8a1);
+            border: 2px solid #ffeba2;
+            padding: 8px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+        }
+
+        body.dark-mode .search-container {
+            background: linear-gradient(135deg, #3a3200, #5c4d00);
+            border-color: #7a6700;
+        }
+
+        .search-input { width: 100px; padding: 6px 10px; font-size: 16px; font-weight: bold; text-align: center; border: 2px solid #ff9800; border-radius: 6px; outline: none; color: #202124; background: white; }
+        .btn-clear-search { background: #5f6368; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+
+        .card-box { position: relative; width: 100%; background: var(--card-box-bg); border: 2px solid var(--border-color); padding: 8px; border-radius: 12px; transition: all 0.3s ease; }
+        .card-box.card-near-bingo { border: 3px solid #ff9800 !important; box-shadow: 0 0 15px rgba(255, 152, 0, 0.4) !important; animation: cardGoldGlow 1.2s infinite alternate ease-in-out; }
+
+        @keyframes cardGoldGlow {
+            0% { box-shadow: 0 0 5px rgba(255, 152, 0, 0.3); border-color: #f57c00; }
+            100% { box-shadow: 0 0 18px rgba(255, 193, 7, 0.8); border-color: #ffb300; }
+        }
+
+        .near-bingo-banner { background: linear-gradient(135deg, #fff3cd, #ffe8a1); color: #856404; border: 1px solid #ffeba2; font-size: 13px; font-weight: 900; padding: 6px 10px; border-radius: 8px; margin-bottom: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); animation: bannerSoftPulse 1s infinite alternate ease-in-out; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .ready-bingo-banner { background: linear-gradient(135deg, #d4edda, #c3e6cb); color: #155724; border: 2px solid #28a745; font-size: 14px; font-weight: 900; padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; animation: bannerGreenPulse 0.5s infinite alternate ease-in-out; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+        @keyframes bannerSoftPulse { 0% { transform: scale(0.99); } 100% { transform: scale(1.01); } }
+        @keyframes bannerGreenPulse { 0% { transform: scale(0.97); box-shadow: 0 0 5px #28a745; } 100% { transform: scale(1.03); box-shadow: 0 0 15px #34a853; } }
+
+        .cell.near-bingo-target {
+            border: 2px solid #f57c00 !important;
+            background: linear-gradient(135deg, #fff3e0, #ffe0b2) !important;
+            color: #e65100 !important;
+            font-weight: 900 !important;
+            animation: nearBingoGold 0.8s infinite alternate ease-in-out !important;
+            z-index: 10 !important;
+        }
+
+        body.dark-mode .cell.near-bingo-target {
+            background: linear-gradient(135deg, #4a2c00, #663c00) !important;
+            color: #ffb74d !important;
+            border-color: #ff9800 !important;
+        }
+
+        @keyframes nearBingoGold {
+            0% { transform: scale(1); box-shadow: 0 0 4px rgba(255, 152, 0, 0.4); }
+            100% { transform: scale(1.08); box-shadow: 0 0 14px rgba(255, 179, 0, 0.8); }
+        }
+
+        .cell.near-bingo-drawn {
+            background: linear-gradient(135deg, #28a745, #20c997) !important;
+            color: #ffffff !important;
+            font-weight: 900 !important;
+            border: 2px solid #ffffff !important;
+            box-shadow: 0 0 12px rgba(40, 167, 69, 0.8) !important;
+            animation: readyGreenPulse 0.5s infinite alternate ease-in-out !important;
+            z-index: 20 !important;
+        }
+
+        @keyframes readyGreenPulse { 0% { transform: scale(0.98); } 100% { transform: scale(1.08); } }
+
+        /* ⭐ [ແກ້ໄຂໂໝດດາວ Star Cell Styling] ⭐ */
+        .cell.star-cell {
+            background: linear-gradient(135deg, #fff9c4, #fff176) !important;
+            border: 2px solid #fbc02d !important;
+            color: #f57f17 !important;
+            font-weight: 900 !important;
+            position: relative;
+        }
+        .cell.star-cell::after {
+            content: "⭐";
+            position: absolute;
+            top: 1px;
+            right: 2px;
+            font-size: 11px;
+            animation: starSpin 2s infinite linear;
+        }
+        body.dark-mode .cell.star-cell {
+            background: linear-gradient(135deg, #574b00, #806e00) !important;
+            border-color: #ffd54f !important;
+            color: #fff59d !important;
+        }
+        @keyframes starSpin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(15deg) scale(1.2); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+
+        .cell.highlight-search { background-color: #ff9800 !important; color: #ffffff !important; border: 2px solid #ffeb3b !important; animation: glowPulse 0.8s infinite alternate !important; z-index: 10 !important; }
+        .cell.drawn-pending { background-color: #e8f5e9 !important; color: #2e7d32 !important; border: 2px solid #a5d6a7 !important; z-index: 5 !important; }
+        body.dark-mode .cell.drawn-pending { background-color: #1b5e20 !important; color: #a5d6a7 !important; border: 2px solid #2e7d32 !important; }
+
+        .dance-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: 9999; justify-content: center; align-items: center; backdrop-filter: blur(6px); }
+        .dance-card { background: linear-gradient(135deg, #1a2a6c, #2a5298); padding: 25px; border-radius: 20px; box-shadow: 0 0 35px rgba(0, 212, 255, 0.5); border: 3px solid #00d4ff; color: white; text-align: center; max-width: 450px; width: 92%; animation: popupBounce 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .dancing-avatar { font-size: 65px; display: inline-block; margin: 5px 0; animation: danceLoop 0.6s infinite alternate ease-in-out; }
+        
+        .win-details-box { background: rgba(0, 0, 0, 0.3); border: 1px dashed #00d4ff; border-radius: 12px; padding: 12px; margin: 10px 0; text-align: left; font-size: 14px; }
+        .win-details-box div { margin-bottom: 4px; }
+        .win-numbers-badge { background: #28a745; color: white; padding: 3px 8px; border-radius: 6px; font-weight: bold; font-size: 15px; display: inline-block; word-break: break-all; margin-top: 4px; }
+
+        @keyframes danceLoop { 0% { transform: translateY(0) rotate(-10deg) scale(1); } 100% { transform: translateY(-15px) rotate(10deg) scale(1.15); } }
+        @keyframes popupBounce { 0% { transform: scale(0.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        .dance-title { font-size: 28px; font-weight: 900; color: #ffd700; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); margin: 5px 0; }
+        .lines-badge { background: #e91e63; color: #fff; padding: 6px 16px; border-radius: 20px; font-weight: 900; font-size: 15px; display: inline-block; margin: 4px 0; border: 2px solid #fff; }
+        .bonus-badge { background: linear-gradient(135deg, #ff9800, #ff5722); color: #fff; padding: 6px 16px; border-radius: 20px; font-weight: 900; font-size: 16px; display: inline-block; margin-bottom: 8px; border: 2px solid #fff; box-shadow: 0 0 12px #ff9800; animation: starPulse 0.6s infinite alternate; }
+        @keyframes starPulse { 0% { transform: scale(0.95); } 100% { transform: scale(1.08); } }
+
+        .btn-close-dance { background: #28a745; color: white; font-size: 16px; font-weight: bold; padding: 10px 24px; border: none; border-radius: 30px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); width: 100%; margin-top: 5px; }
+
+        .theme-toggle-btn { position: absolute; top: 10px; right: 10px; background: #1a73e8; color: white; border: none; padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        h1 { color: #1a73e8; margin: 4px 0 10px 0; font-size: 20px; }
+        .container { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 1300px; margin: 0 auto; }
+        .panel { background: var(--panel-bg); padding: 10px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); width: 100%; }
+
+        .caller-badge { background-color: #e8f0fe; color: #1a73e8; padding: 4px 10px; border-radius: 14px; font-weight: bold; font-size: 12px; display: inline-block; margin-bottom: 6px; }
+        .current-number { font-size: 38px; font-weight: bold; color: #1a73e8; min-height: 58px; display: flex; align-items: center; justify-content: center; background: #e8f0fe; border-radius: 8px; margin: 6px 0; border: 2px dashed #a8c7fa; }
+        
+        .recent-drawn-bar { display: flex; justify-content: center; gap: 6px; margin: 6px 0; }
+        .recent-ball { background: #ff9800; color: white; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+        .history-grid { display: grid; gap: 4px; margin-top: 6px; max-height: 220px; overflow-y: auto; padding: 4px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-box-bg); }
+        .history-ball { display: flex; align-items: center; justify-content: center; background: var(--history-bg); border-radius: 6px; color: var(--history-text); font-weight: bold; transition: all 0.2s ease; }
+        .history-ball.drawn { background: #34a853; color: white; font-weight: 900; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transform: scale(1.03); }
+
+        .dual-cards-container { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+        .card-title { font-weight: bold; color: #1a73e8; font-size: 14px; margin-bottom: 4px; }
+        .bingo-header { display: grid; gap: 2px; margin-bottom: 2px; }
+        .bingo-header-cell { background: linear-gradient(135deg, #1557b0, #1a73e8); color: white; font-size: 20px; font-weight: 900; padding: 2px 0; display: flex; align-items: center; justify-content: center; border-radius: 3px; }
+        
+        .board-wrapper { width: 100%; position: relative; }
+        .bingo-board { display: grid; gap: 2px; position: relative; }
+
+        .cell { position: relative; background-color: var(--cell-bg); border: 1px solid var(--border-color); font-size: 18px; font-weight: 900; color: var(--text-color); aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; user-select: none; padding: 0; -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; }
+        .cell-text { position: relative; z-index: 5; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; pointer-events: none; }
+        .cell.marked { background-color: #ff9800 !important; color: white !important; border-color: #e68a00 !important; }
+        .cell.free { background-color: #1a73e8 !important; color: #ffffff !important; font-size: 12px; font-weight: 900; }
+        .cell.bingo-winning-cell { background-color: #28a745 !important; color: #ffffff !important; border: 2px solid #ffffff !important; box-shadow: 0 0 10px #28a745 !important; z-index: 8 !important; }
+
+        .tables-wrapper { display: flex; flex-direction: column; gap: 12px; }
+        .score-title-blue { font-size: 13px; font-weight: bold; color: #1a73e8; margin: 0 0 4px 0; text-align: left; }
+        .score-title-red { font-size: 13px; font-weight: bold; color: #d93025; margin: 0 0 4px 0; text-align: left; }
+        .score-table-wrapper { overflow-x: auto; max-height: 250px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--panel-bg); width: 100%; }
+        .score-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; text-align: center; }
+        .score-table th, .score-table td { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); padding: 3px 2px; white-space: nowrap; }
+        
+        .table-blue th { background: var(--blue-header-bg); color: white; position: sticky; top: 0; z-index: 3; font-size: 10px; }
+        .table-blue th.col-no, .table-blue th.col-name { background: #1557b0 !important; z-index: 4; }
+        .table-red th { background: var(--red-header-bg); color: white; position: sticky; top: 0; z-index: 3; font-size: 10px; }
+        .table-red th.col-no, .table-red th.col-name { background: #a50e0e !important; z-index: 4; }
+
+        .score-table th.col-no, .score-table td.player-no { position: sticky; left: 0; z-index: 2; width: 18px; background-color: var(--card-box-bg); font-weight: bold; color: var(--text-color); }
+        .score-table th.col-name, .score-table td.player-name-cell { position: sticky; left: 18px; z-index: 2; min-width: 65px; background-color: var(--panel-bg); text-align: left; }
+        
+        .name-input { width: 100%; border: none; padding: 1px 2px; font-family: inherit; font-size: 11px; font-weight: 600; color: var(--text-color); box-sizing: border-box; outline: none; background: transparent; }
+        .score-cell { cursor: pointer; user-select: none; font-weight: bold; font-size: 12px; min-width: 18px; }
+        .score-cell.checked { background-color: #ff9800 !important; color: white; font-weight: 900; }
+        .total-cell { font-weight: bold; background-color: var(--card-box-bg); color: #d93025; }
+
+        .control-group { margin-bottom: 5px; display: flex; justify-content: center; gap: 4px; align-items: center; font-size: 11px; }
+        select { padding: 3px 5px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-color); }
+        .card-mode-btn-group { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; }
+        .mode-btn { padding: 3px 8px; border: 1px solid #1a73e8; background: var(--panel-bg); color: #1a73e8; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 11px; }
+        .mode-btn.active { background: #1a73e8; color: white; }
+        button { padding: 5px 8px; font-size: 11px; font-weight: bold; border: none; border-radius: 5px; cursor: pointer; margin: 1px; }
+        .btn-call { background-color: #1a73e8; color: white; }
+        .btn-auto { background-color: #ff9800; color: white; }
+        .btn-reset { background-color: #5f6368; color: white; }
+        .btn-card { background-color: #1a73e8; color: white; font-size: 10px; padding: 3px 6px; margin-top: 4px; }
+
+        .chat-toggle-btn { position: fixed; bottom: 20px; right: 20px; background: #1a73e8; color: white; border: none; border-radius: 50px; padding: 10px 18px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 1000; }
+        .chat-container { position: fixed; bottom: 80px; right: 20px; width: 320px; height: 380px; background: var(--panel-bg); border: 2px solid var(--border-color); border-radius: 14px; box-shadow: 0 5px 20px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 1000; overflow: hidden; }
+        .chat-header { background: linear-gradient(135deg, #1a73e8, #1557b0); color: white; padding: 10px 14px; font-weight: bold; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+        .chat-close-btn { background: none; border: none; color: white; font-size: 16px; cursor: pointer; }
+        .chat-messages { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13px; text-align: left; }
+        .chat-message { background: var(--card-box-bg); padding: 6px 10px; border-radius: 8px; border-left: 3px solid #1a73e8; word-break: break-word; color: var(--text-color); }
+        .chat-message.system-win { background: #fff3cd; border-left: 3px solid #ffc107; font-weight: bold; color: #856404; }
+        .chat-input-area { display: flex; padding: 8px; background: var(--card-box-bg); border-top: 1px solid var(--border-color); gap: 6px; }
+        .chat-input { flex: 1; padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 6px; outline: none; font-size: 13px; background: var(--panel-bg); color: var(--text-color); }
+        .chat-send-btn { background: #34a853; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        @media (min-width: 900px) {
+            .container { flex-direction: row; align-items: flex-start; }
+            .panel-caller { flex: 1; max-width: 300px; }
+            .panel-cards { flex: 2; }
+            .panel-table { flex: 1.8; max-width: 450px; }
+            .dual-cards-container { flex-direction: row; }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="theme-toggle-btn" onclick="toggleTheme()" id="themeBtn">🌙 ໂໝດສີດຳ</button>
+
+    <h1>🎉 ເກມບິງໂກອອນໄລນ໌ ເທບຈຸດຕິ (REALTIME) 🎉</h1>
+
+    <!-- 📢 POPUP ແຈ້ງເຕືອນ BINGO -->
+    <div class="dance-overlay" id="danceOverlay">
+        <div class="dance-card">
+            <div class="dance-title">🚨 🎉 BINGO!! 🎉 🚨</div>
+            <div class="dancing-avatar" id="avatarEmoji">🏆</div>
+            
+            <div class="lines-badge" id="linesBadge">🔥 ກິນ 1 ທາງ!</div>
+            <br>
+            <div class="bonus-badge" id="bonusBadge" style="display:none;">⭐ BONUS X2! ⭐</div>
+            
+            <div class="win-details-box">
+                <div>👑 <b>ຜູ້ຊະນະ:</b> <span id="winPlayerName" style="color: #ffd700; font-weight: bold;">-</span></div>
+                <div>🃏 <b>ໃບທີ່ຊະນະ:</b> <span id="winCardName" style="color: #00d4ff; font-weight: bold;">-</span></div>
+                <div>🎯 <b>ຈຳນວນທາງທີ່ກິນ:</b> <span id="winLineText" style="color: #ff9800; font-weight: bold;">-</span></div>
+                <div>🔢 <b>ເລກທີ່ເຮັດໃຫ້ Bingo:</b></div>
+                <div class="win-numbers-badge" id="winNumbersList">--</div>
+            </div>
+
+            <button class="btn-close-dance" onclick="closeDanceModal()">👍 ຮັບຊາບ / ໄປຮອບຕໍ່ໄປ</button>
+        </div>
+    </div>
+
+    <button class="chat-toggle-btn" onclick="toggleChatBox()">💬 ແຊັດກຸ່ມ (<span id="chatBadgeCount">0</span>)</button>
+
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-header">
+            <span>💬 ຫ້ອງສົນທະນາໃນເກມ</span>
+            <button class="chat-close-btn" onclick="toggleChatBox()">✕</button>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-area">
+            <input type="text" id="chatInputText" class="chat-input" placeholder="ພິມຂໍ້ຄວາມ..." onkeypress="handleChatKeyPress(event)" />
+            <button class="chat-send-btn" onclick="sendChatMessage()">ສົ່ງ</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 1️⃣ CALLER -->
+        <div class="panel panel-caller">
+            <div class="caller-badge" id="currentHost">👑 ແມ່: ຜູ້ຫຼິ້ນ 1</div>
+            
+            <div class="control-group">
+                <label><b>📐 ຂະໜາດ:</b></label>
+                <select id="gridSizeSelect" onchange="changeGridSize()">
+                    <option value="3">3 x 3 (1-30)</option>
+                    <option value="5" selected>5 x 5 (1-75)</option>
+                    <option value="7">7 x 7 (1-100)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label><b>⭐ ໂໝດດາວ:</b></label>
+                <select id="starModeSelect" onchange="toggleStarMode()">
+                    <option value="enabled">⭐ ເປີດໂບນັດ (X2)</option>
+                    <option value="disabled" selected>🚫 ປິດໂບນັດ (ທຳມະດາ)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label><b>🔊 ສຽງອ່ານ:</b></label>
+                <select id="speechSelect">
+                    <option value="enabled" selected>📢 ເປີດສຽງອ່ານເລກ</option>
+                    <option value="disabled">🔇 ປິດສຽງອ່ານ</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label><b>🎯 ກົດຊະນະ:</b></label>
+                <select id="patternSelect" onchange="handlePatternChange()">
+                    <option value="auto">✨ ກວດອັດໂຕ (ແຖວ/ທະແຍງ)</option>
+                    <option value="standard">ແຖວຊື່/ທະແຍງ</option>
+                    <option value="corners_outer">4 ມຸມນອກ</option>
+                    <option value="corners_inner">4 ມຸມໃນ</option>
+                    <option value="plus_pattern">ຮູບໂຕບວກ</option>
+                    <option value="x_pattern">ຮູບໂຕ X</option>
+                    <option value="full">ເຕັມໃບ</option>
+                </select>
+            </div>
+
+            <div class="current-number" id="currentNum">--</div>
+            
+            <div style="font-size: 11px; font-weight: bold; margin-top: 4px;">📜 5 ເລກລ້າສຸດ:</div>
+            <div class="recent-drawn-bar" id="recentDrawnBar">
+                <span class="recent-ball">-</span>
+                <span class="recent-ball">-</span>
+                <span class="recent-ball">-</span>
+                <span class="recent-ball">-</span>
+                <span class="recent-ball">-</span>
+            </div>
+
+            <div>
+                <button class="btn-call" onclick="drawNumber()">🎯 ແມ່ກົດເລກ</button>
+                <button class="btn-auto" id="autoBtn" onclick="toggleAutoDraw()">⏱️ ອັດໂຕ (3.5s)</button>
+                <button class="btn-reset" onclick="confirmResetHistoryOnly()">🔄 ເລີ່ມໃໝ່ (ແມ່)</button>
+            </div>
+            
+            <h5 style="margin: 8px 0 4px 0; font-size: 12px;" id="historyTitle">ປະວັດເລກທີ່ອອກ:</h5>
+            <div class="history-grid" id="historyGrid"></div>
+        </div>
+
+        <!-- 2️⃣ BINGO CARDS -->
+        <div class="panel panel-cards">
+            <div class="assistant-container">
+                <span class="switch-label">🤖 ຊ່ວຍກົດໃບ Bingo ອັດໂຕ (Auto-Mark)</span>
+                <label class="switch">
+                    <input type="checkbox" id="autoMarkSwitch" onchange="toggleAutoMark()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="search-container">
+                <label style="font-weight: bold; font-size: 13px;">🔍 ຊອກຫາເລກ:</label>
+                <input type="number" id="searchNumInput" class="search-input" placeholder="ພິມເລກ..." oninput="highlightSearchNumber()" />
+                <button class="btn-clear-search" onclick="clearSearchNumber()">❌ ລ້າງ</button>
+            </div>
+
+            <div class="control-group">
+                <label for="playerDropdown"><b>ເລືອກຜູ້ຫຼິ້ນ: </b></label>
+                <select id="playerDropdown" onchange="switchPlayer()"></select>
+            </div>
+
+            <div class="card-mode-btn-group">
+                <button class="mode-btn active" id="btnMode1" onclick="setCardMode(1)">🃏 1 ໃບ</button>
+                <button class="mode-btn" id="btnMode2" onclick="setCardMode(2)">🃏🃏 2 ໃບ</button>
+            </div>
+            
+            <div class="dual-cards-container">
+                <div class="card-box" id="cardBoxA">
+                    <div id="nearBannerA"></div>
+                    <div class="card-title">📌 ໃບໂກ A</div>
+                    <div class="bingo-header" id="headerA"></div>
+                    <div class="board-wrapper">
+                        <div class="bingo-board" id="boardA"></div>
+                    </div>
+                    <button class="btn-card" onclick="confirmAndRegenerateCard('cardA')">🎲 ສຸ່ມໃບ A ໃໝ່</button>
+                    <span class="count-badge" id="countA">🔄 ສຸ່ມໄປ: 0 ເທື່ອ</span>
+                </div>
+
+                <div class="card-box" id="cardBoxB">
+                    <div id="nearBannerB"></div>
+                    <div class="card-title">📌 ໃບໂກ B</div>
+                    <div class="bingo-header" id="headerB"></div>
+                    <div class="board-wrapper">
+                        <div class="bingo-board" id="boardB"></div>
+                    </div>
+                    <button class="btn-card" onclick="confirmAndRegenerateCard('cardB')">🎲 ສຸ່ມໃບ B ໃໝ່</button>
+                    <span class="count-badge" id="countB">🔄 ສຸ່ມໄປ: 0 ເທື່ອ</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3️⃣ SCORE TABLES -->
+        <div class="panel panel-table">
+            <div class="tables-wrapper">
+                <div>
+                    <div class="score-title-blue">📘 ຕາຕະລາງທີ 1 (ກຸ່ມສີຟ້າ)</div>
+                    <div class="score-table-wrapper">
+                        <table class="score-table table-blue" id="scoreTableBlue">
+                            <thead><tr id="headerBlue"><th class="col-no">#</th><th class="col-name">ຊື່</th></tr></thead>
+                            <tbody id="bodyBlue"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="score-title-red">📕 ຕາຕະລາງທີ 2 (ກຸ່ມສີແດງ)</div>
+                    <div class="score-table-wrapper">
+                        <table class="score-table table-red" id="scoreTableRed">
+                            <thead><tr id="headerRed"><th class="col-no">#</th><th class="col-name">ຊື່</th></tr></thead>
+                            <tbody id="bodyRed"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // -----------------------------------------------------------------
+        // 🔥 FIREBASE REALTIME INITIALIZATION
+        // -----------------------------------------------------------------
+        const firebaseConfig = {
+            databaseURL: "https://game-bingo-71c8a-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        };
+        
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.database();
+        const gameRef = db.ref('bingo_game');
+
+        let isDarkMode = false;
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('dark-mode', isDarkMode);
+            document.getElementById('themeBtn').innerText = isDarkMode ? '☀️ ໂໝດສີຂາວ' : '🌙 ໂໝດສີດຳ';
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, function(ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+
+        let totalPlayersCount = 14; 
+        let playerNamesList = Array.from({length: 14}, (_, i) => `ເປົ່າ ${i + 1}`);
+        const maxRounds = 15;
+        let scoreMatrix = {}; 
+
+        let audioCtx = null;
+        function initAudioContext() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playBeep(freq = 440, type = 'sine', duration = 0.1) {
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type; 
+                osc.frequency.value = freq;
+                osc.connect(gain); 
+                gain.connect(audioCtx.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function speakNumber(text) {
+            if (document.getElementById('speechSelect').value !== 'enabled') return;
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'th-TH';
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function playWinSound(hasBonus = false) {
+            const notes = hasBonus ? [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98] : [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((f, i) => setTimeout(() => playBeep(f, 'triangle', 0.35), i * 110));
+        }
+
+        let gridSize = 5;
+        let maxNumber = 75;
+        let isStarModeEnabled = false;
+        let isAutoMarkEnabled = false; 
+        let availableNumbers = [];
+        let drawnHistory = [];
+        let currentHostPlayer = 1;
+        let activePlayer = 1;
+        let autoDrawInterval = null;
+        let autoMarkTimeout = null; 
+        let playersData = {};
+        let currentRound = 1;
+        let isCheckingWin = false;
+
+        const danceEmojis = ['🏆', '👑', '🎉', '💃', '🕺', '🥳', '⭐'];
+
+        function showVictoryAlert(winData) {
+            const randomEmoji = danceEmojis[Math.floor(Math.random() * danceEmojis.length)];
+            document.getElementById('avatarEmoji').innerText = randomEmoji;
+            
+            document.getElementById('winPlayerName').innerText = winData.winnerName;
+            document.getElementById('winCardName').innerText = winData.cardName === 'cardA' ? 'ໃບໂກ A' : 'ໃບໂກ B';
+            
+            const linesBadge = document.getElementById('linesBadge');
+            const winLineText = document.getElementById('winLineText');
+            linesBadge.innerText = winData.lineCount > 1 ? `🔥 BINGO ກິນ ${winData.lineCount} ທາງ!! 🔥` : `🎯 BINGO ກິນ 1 ທາງ!`;
+            winLineText.innerText = `ກິນ ${winData.lineCount} ທາງ`;
+            
+            const bonusBadge = document.getElementById('bonusBadge');
+            bonusBadge.style.display = winData.hasBonus ? 'inline-block' : 'none';
+
+            document.getElementById('winNumbersList').innerText = winData.winNumbers && winData.winNumbers.length > 0 ? winData.winNumbers.join(', ') : ' FREE ';
+
+            document.getElementById('danceOverlay').style.display = 'flex';
+            playWinSound(winData.hasBonus);
+        }
+
+        function closeDanceModal() {
+            document.getElementById('danceOverlay').style.display = 'none';
+        }
+
+        function toggleAutoMark() {
+            isAutoMarkEnabled = document.getElementById('autoMarkSwitch').checked;
+            if (isAutoMarkEnabled) scheduleAutoMarkForCurrentDrawn(0);
+            renderBoards();
+        }
+
+        function scheduleAutoMarkForCurrentDrawn(delayMs = 1500) {
+            if (!isAutoMarkEnabled) return;
+            if (autoMarkTimeout) clearTimeout(autoMarkTimeout);
+
+            autoMarkTimeout = setTimeout(() => {
+                for (let pIdx = 1; pIdx <= totalPlayersCount; pIdx++) {
+                    const p = playersData[pIdx];
+                    if (!p) continue;
+
+                    ['cardA', 'cardB'].forEach(cardKey => {
+                        const card = p[cardKey];
+                        card.board.forEach((num, idx) => {
+                            if (typeof num === 'number' && drawnHistory.includes(num)) card.marked[idx] = true;
+                        });
+                        checkWinCondition(pIdx, cardKey);
+                    });
+                }
+                renderBoards();
+                highlightSearchNumber();
+            }, delayMs);
+        }
+
+        function highlightSearchNumber() {
+            const searchVal = document.getElementById('searchNumInput').value.trim();
+            document.querySelectorAll('.cell').forEach(cell => {
+                cell.classList.remove('highlight-search');
+                const cellTextElem = cell.querySelector('.cell-text');
+                const cellText = cellTextElem ? cellTextElem.innerText : cell.innerText;
+                if (searchVal !== '' && cellText === searchVal && !cell.classList.contains('free')) {
+                    cell.classList.add('highlight-search');
+                }
+            });
+        }
+
+        function clearSearchNumber() {
+            document.getElementById('searchNumInput').value = '';
+            highlightSearchNumber();
+        }
+
+        function getBingoLetter(num) {
+            if (gridSize === 5) {
+                if (num <= 15) return 'B'; if (num <= 30) return 'I'; if (num <= 45) return 'N'; if (num <= 60) return 'G'; return 'O';
+            } else if (gridSize === 7) {
+                if (num <= 14) return 'B'; if (num <= 28) return 'I'; if (num <= 42) return 'N'; if (num <= 56) return 'G'; if (num <= 70) return 'O'; if (num <= 84) return 'E'; return 'S';
+            }
+            return '';
+        }
+
+        function updateGridConfig() {
+            gridSize = parseInt(document.getElementById('gridSizeSelect').value);
+            maxNumber = gridSize === 3 ? 30 : (gridSize === 5 ? 75 : 100);
+            document.getElementById('historyTitle').innerText = `ປະວັດເລກທີ່ອອກ (1-${maxNumber}):`;
+        }
+
+        function changeGridSize() {
+            updateGridConfig();
+            resetGameFull();
+        }
+
+        function toggleStarMode() {
+            isStarModeEnabled = (document.getElementById('starModeSelect').value === 'enabled');
+            if (isStarModeEnabled) {
+                for (let i = 1; i <= totalPlayersCount; i++) {
+                    if (playersData[i]) {
+                        playersData[i].cardA.starIndex = getRandomStarIndex();
+                        playersData[i].cardB.starIndex = getRandomStarIndex();
+                    }
+                }
+            }
+            renderBoards();
+        }
+
+        function getRandomStarIndex() {
+            const totalCells = gridSize * gridSize;
+            const centerIdx = Math.floor(totalCells / 2);
+            let starIdx;
+            do { starIdx = Math.floor(Math.random() * totalCells); } while (starIdx === centerIdx);
+            return starIdx;
+        }
+
+        function initPlayers() {
+            updateGridConfig();
+            const totalCells = gridSize * gridSize;
+            const centerIdx = Math.floor(totalCells / 2);
+
+            for (let i = 1; i <= totalPlayersCount; i++) {
+                if (!scoreMatrix[i]) scoreMatrix[i] = Array(maxRounds).fill(false);
+
+                if (!playersData[i]) {
+                    playersData[i] = {
+                        name: playerNamesList[i - 1],
+                        cardCount: 1,
+                        cardA: { board: createBoardData(), marked: Array(totalCells).fill(false), refreshCount: 0, winLine: [], winningPatterns: [], starIndex: getRandomStarIndex() },
+                        cardB: { board: createBoardData(), marked: Array(totalCells).fill(false), refreshCount: 0, winLine: [], winningPatterns: [], starIndex: getRandomStarIndex() }
+                    };
+                    playersData[i].cardA.marked[centerIdx] = true;
+                    playersData[i].cardB.marked[centerIdx] = true;
+                } else {
+                    playersData[i].name = playerNamesList[i - 1];
+                }
+            }
+            updatePlayerDropdown();
+            renderScoreTables();
+            updateHostBadge();
+        }
+
+        function updatePlayerDropdown() {
+            const dropdown = document.getElementById('playerDropdown');
+            dropdown.innerHTML = '';
+            for (let i = 1; i <= totalPlayersCount; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.innerText = `${i}. ${playersData[i].name}`;
+                dropdown.appendChild(opt);
+            }
+            dropdown.value = activePlayer;
+        }
+
+        function onNameInputChange(playerIdx, inputElem) {
+            const val = inputElem.value.trim();
+            const newName = val !== '' ? val : `ເປົ່າ ${playerIdx}`;
+            playersData[playerIdx].name = newName;
+            playerNamesList[playerIdx - 1] = newName;
+
+            const dropdownOpt = document.querySelector(`#playerDropdown option[value="${playerIdx}"]`);
+            if (dropdownOpt) dropdownOpt.innerText = `${playerIdx}. ${newName}`;
+            if (playerIdx === currentHostPlayer) updateHostBadge();
+        }
+
+        function setCardMode(count) {
+            playersData[activePlayer].cardCount = count;
+            renderBoards();
+        }
+
+        function updateHostBadge() {
+            const hostName = playersData[currentHostPlayer] ? playersData[currentHostPlayer].name : `ຜູ້ຫຼິ້ນ ${currentHostPlayer}`;
+            document.getElementById('currentHost').innerText = `👑 ແມ່: ${hostName}`;
+        }
+
+        function initCaller() {
+            availableNumbers = Array.from({length: maxNumber}, (_, i) => i + 1);
+            drawnHistory = []; 
+            renderHistoryGrid();
+            updateRecentDrawnDisplay();
+            document.getElementById('currentNum').innerText = '--';
+            stopAutoDraw();
+        }
+
+        function renderHistoryGrid() {
+            const grid = document.getElementById('historyGrid');
+            grid.innerHTML = '';
+            grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(28px, 1fr))`;
+
+            for (let i = 1; i <= maxNumber; i++) {
+                const div = document.createElement('div');
+                div.className = 'history-ball'; 
+                div.id = 'ball-' + i; 
+                div.innerText = i;
+                grid.appendChild(div);
+            }
+        }
+
+        function updateRecentDrawnDisplay() {
+            const recentContainer = document.getElementById('recentDrawnBar');
+            const recentBalls = recentContainer.children;
+            const recent5 = drawnHistory.slice(-5).reverse();
+
+            for (let i = 0; i < 5; i++) {
+                if (recent5[i]) {
+                    recentBalls[i].innerText = recent5[i];
+                    recentBalls[i].style.opacity = '1';
+                } else {
+                    recentBalls[i].innerText = '-';
+                    recentBalls[i].style.opacity = '0.4';
+                }
+            }
+        }
+
+        function drawNumber() {
+            if (availableNumbers.length === 0) {
+                alert(`ອອກເລກຄົບ ${maxNumber} ໂຕແລ້ວ!`);
+                stopAutoDraw();
+                return;
+            }
+            const randomIndex = Math.floor(Math.random() * availableNumbers.length);
+            const drawn = availableNumbers.splice(randomIndex, 1)[0];
+            drawnHistory.push(drawn);
+
+            gameRef.child('state').set({
+                drawnHistory: drawnHistory,
+                lastDrawn: drawn,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            });
+        }
+
+        // 📡 Listen Realtime State
+        gameRef.child('state').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (!data) return;
+
+            drawnHistory = data.drawnHistory || [];
+            const lastDrawn = data.lastDrawn;
+
+            if (lastDrawn) {
+                playBeep(600, 'sine', 0.08);
+                const letter = getBingoLetter(lastDrawn);
+                document.getElementById('currentNum').innerText = letter ? `${letter}-${lastDrawn}` : `${lastDrawn}`;
+                speakNumber(`${letter} ${lastDrawn}`);
+
+                for (let i = 1; i <= maxNumber; i++) {
+                    const ball = document.getElementById('ball-' + i);
+                    if (ball) {
+                        if (drawnHistory.includes(i)) ball.classList.add('drawn');
+                        else ball.classList.remove('drawn');
+                    }
+                }
+
+                updateRecentDrawnDisplay();
+                if (isAutoMarkEnabled) scheduleAutoMarkForCurrentDrawn(1200);
+                else renderBoards();
+            }
+        });
+
+        gameRef.child('winner').on('value', (snapshot) => {
+            const winData = snapshot.val();
+            if (!winData) return;
+            showVictoryAlert(winData);
+        });
+
+        function toggleAutoDraw() {
+            if (autoDrawInterval) stopAutoDraw();
+            else {
+                autoDrawInterval = setInterval(drawNumber, 3500);
+                document.getElementById('autoBtn').innerText = '⏸️ ຢຸດ';
+                document.getElementById('autoBtn').style.backgroundColor = '#d93025';
+            }
+        }
+
+        function stopAutoDraw() {
+            if (autoDrawInterval) {
+                clearInterval(autoDrawInterval);
+                autoDrawInterval = null;
+                document.getElementById('autoBtn').innerText = '⏱️ ອັດໂຕ (3.5s)';
+                document.getElementById('autoBtn').style.backgroundColor = '#ff9800';
+            }
+        }
+
+        function getRandomNumbers(min, max, count) {
+            let pool = [];
+            for (let i = min; i <= max; i++) pool.push(i);
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            return pool.slice(0, count).sort((a, b) => a - b);
+        }
+
+        /* 🔥 [FIX 1: ແກ້ໄຂເລກລົ້ນ/ອອກຊ້ຳຕາຕະລາງ] */
+        function createBoardData() {
+            const totalCells = gridSize * gridSize;
+            const centerIdx = Math.floor(totalCells / 2);
+            const rangePerCol = Math.floor(maxNumber / gridSize);
+            
+            let cols = [];
+            for (let c = 0; c < gridSize; c++) {
+                let min = c * rangePerCol + 1;
+                let max = (c === gridSize - 1) ? maxNumber : (c + 1) * rangePerCol;
+                cols.push(getRandomNumbers(min, max, gridSize));
+            }
+
+            let board = [];
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    let idx = r * gridSize + c;
+                    board.push(idx === centerIdx ? 'FREE' : cols[c][r]);
+                }
+            }
+            return board;
+        }
+
+        function renderHeaders(headerId) {
+            const headerElem = document.getElementById(headerId);
+            headerElem.innerHTML = '';
+            headerElem.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            let headerLetters = gridSize === 3 ? ['B', 'I', 'N'] : (gridSize === 5 ? ['B', 'I', 'N', 'G', 'O'] : ['B', 'I', 'N', 'G', 'O', 'E', 'S']);
+
+            headerLetters.forEach(char => {
+                const div = document.createElement('div');
+                div.className = 'bingo-header-cell';
+                div.innerText = char;
+                headerElem.appendChild(div);
+            });
+        }
+
+        function getPatternsByMode(mode) {
+            let patterns = [];
+            const totalCells = gridSize * gridSize;
+            const centerR = Math.floor(gridSize / 2);
+            const centerC = Math.floor(gridSize / 2);
+
+            if (mode === 'auto' || mode === 'standard') {
+                for (let r = 0; r < gridSize; r++) {
+                    let row = [];
+                    for (let c = 0; c < gridSize; c++) row.push(r * gridSize + c);
+                    patterns.push(row);
+                }
+                for (let c = 0; c < gridSize; c++) {
+                    let col = [];
+                    for (let r = 0; r < gridSize; r++) col.push(r * gridSize + c);
+                    patterns.push(col);
+                }
+                let diag1 = [], diag2 = [];
+                for (let i = 0; i < gridSize; i++) {
+                    diag1.push(i * gridSize + i);
+                    diag2.push(i * gridSize + (gridSize - 1 - i));
+                }
+                patterns.push(diag1, diag2);
+            } 
+            else if (mode === 'corners_outer') {
+                patterns.push([0, gridSize - 1, gridSize * (gridSize - 1), totalCells - 1]);
+            }
+            else if (mode === 'corners_inner') {
+                if (gridSize >= 5) {
+                    patterns.push([
+                        (centerR - 1) * gridSize + (centerC - 1),
+                        (centerR - 1) * gridSize + (centerC + 1),
+                        (centerR + 1) * gridSize + (centerC - 1),
+                        (centerR + 1) * gridSize + (centerC + 1)
+                    ]);
+                }
+            }
+            else if (mode === 'plus_pattern') {
+                let plus = [];
+                for (let c = 0; c < gridSize; c++) plus.push(centerR * gridSize + c);
+                for (let r = 0; r < gridSize; r++) {
+                    let idx = r * gridSize + centerC;
+                    if (!plus.includes(idx)) plus.push(idx);
+                }
+                patterns.push(plus);
+            }
+            else if (mode === 'x_pattern') {
+                let xPat = [];
+                for (let i = 0; i < gridSize; i++) {
+                    xPat.push(i * gridSize + i);
+                    let idx2 = i * gridSize + (gridSize - 1 - i);
+                    if (!xPat.includes(idx2)) xPat.push(idx2);
+                }
+                patterns.push(xPat);
+            }
+            else if (mode === 'full') {
+                let full = [];
+                for (let i = 0; i < totalCells; i++) full.push(i);
+                patterns.push(full);
+            }
+
+            return patterns;
+        }
+
+        function checkNearBingo(cardKey) {
+            const card = playersData[activePlayer][cardKey];
+            const m = card.marked;
+            const mode = document.getElementById('patternSelect').value;
+            const patterns = getPatternsByMode(mode);
+
+            let missingIndices = new Set();
+            let missingNumbersList = [];
+            let nearCount = 0;
+
+            patterns.forEach(pattern => {
+                let unMarked = pattern.filter(i => !m[i]);
+                if (unMarked.length === 1) {
+                    nearCount++;
+                    const missingIdx = unMarked[0];
+                    missingIndices.add(missingIdx);
+                    const numVal = card.board[missingIdx];
+                    if (typeof numVal === 'number' && !missingNumbersList.includes(numVal)) {
+                        missingNumbersList.push(numVal);
+                    }
+                }
+            });
+
+            return { isNear: nearCount > 0, count: nearCount, missingIndices: Array.from(missingIndices), missingNumbers: missingNumbersList };
+        }
+
+        function renderSingleBoard(boardId, cardKey, countSpanId, headerId) {
+            renderHeaders(headerId);
+
+            const boardContainer = document.getElementById(boardId);
+            boardContainer.innerHTML = '';
+            boardContainer.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+
+            const centerIdx = Math.floor((gridSize * gridSize) / 2);
+            const cardData = playersData[activePlayer][cardKey];
+            const cardBoxElem = cardKey === 'cardA' ? document.getElementById('cardBoxA') : document.getElementById('cardBoxB');
+
+            const nearData = checkNearBingo(cardKey);
+            const bannerElem = document.getElementById(cardKey === 'cardA' ? 'nearBannerA' : 'nearBannerB');
+
+            let readyToWinDrawnIndices = [];
+            nearData.missingIndices.forEach(idx => {
+                const cellVal = cardData.board[idx];
+                if (typeof cellVal === 'number' && drawnHistory.includes(cellVal)) {
+                    readyToWinDrawnIndices.push(idx);
+                }
+            });
+
+            if (readyToWinDrawnIndices.length > 0 && (!cardData.winLine || cardData.winLine.length === 0)) {
+                cardBoxElem.classList.add('card-near-bingo');
+                bannerElem.innerHTML = `<div class="ready-bingo-banner">⚡🔥 ເລກ BINGO ອອກແລ້ວ! ກົດຕິກເພື່ອ BINGO ເລີຍ! 🔥⚡</div>`;
+            } else if (nearData.isNear && (!cardData.winLine || cardData.winLine.length === 0)) {
+                cardBoxElem.classList.add('card-near-bingo');
+                const numText = nearData.missingNumbers.length > 0 ? ` [ ເລກ: ${nearData.missingNumbers.join(', ')} ]` : '';
+                bannerElem.innerHTML = `<div class="near-bingo-banner">💡 ໃກ້ຊິ BINGO ແລ້ວ! ຂາດອີກ 1 ເລກ ${numText}</div>`;
+            } else {
+                cardBoxElem.classList.remove('card-near-bingo');
+                bannerElem.innerHTML = '';
+            }
+
+            cardData.board.forEach((val, idx) => {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+
+                const cellText = document.createElement('span');
+                cellText.className = 'cell-text';
+                cellText.innerText = val;
+                cell.appendChild(cellText);
+
+                if (idx === centerIdx) cell.classList.add('free');
+                
+                if (isStarModeEnabled && idx === cardData.starIndex && idx !== centerIdx) {
+                    cell.classList.add('star-cell');
+                }
+
+                if (cardData.marked[idx]) {
+                    cell.classList.add('marked');
+                } else if (readyToWinDrawnIndices.includes(idx)) {
+                    cell.classList.add('near-bingo-drawn');
+                } else if (nearData.missingIndices.includes(idx)) {
+                    cell.classList.add('near-bingo-target');
+                } else if (typeof val === 'number' && drawnHistory.includes(val)) {
+                    cell.classList.add('drawn-pending');
+                }
+
+                if (cardData.winLine && cardData.winLine.includes(idx)) cell.classList.add('bingo-winning-cell');
+
+                cell.onclick = function() {
+                    if (idx === centerIdx) return;
+                    cardData.marked[idx] = !cardData.marked[idx];
+                    playBeep(800, 'square', 0.05);
+                    clearSearchNumber();
+                    checkWinCondition(activePlayer, cardKey);
+                    renderBoards();
+                };
+
+                boardContainer.appendChild(cell);
+            });
+
+            document.getElementById(countSpanId).innerText = `🔄 ສຸ່ມໄປ: ${cardData.refreshCount} ເທື່ອ`;
+            highlightSearchNumber();
+        }
+
+        function renderBoards() {
+            const currentP = playersData[activePlayer];
+            const btn1 = document.getElementById('btnMode1');
+            const btn2 = document.getElementById('btnMode2');
+            const cardBoxB = document.getElementById('cardBoxB');
+
+            if (currentP.cardCount === 1) {
+                btn1.classList.add('active'); btn2.classList.remove('active');
+                cardBoxB.style.display = 'none';
+            } else {
+                btn1.classList.remove('active'); btn2.classList.add('active');
+                cardBoxB.style.display = 'block';
+            }
+
+            renderSingleBoard('boardA', 'cardA', 'countA', 'headerA');
+            if (currentP.cardCount === 2) renderSingleBoard('boardB', 'cardB', 'countB', 'headerB');
+        }
+
+        function switchPlayer() {
+            activePlayer = parseInt(document.getElementById('playerDropdown').value);
+            if (isAutoMarkEnabled) scheduleAutoMarkForCurrentDrawn(0);
+            renderBoards();
+        }
+
+        function confirmAndRegenerateCard(cardKey) {
+            if (confirm(`⚠️ ທ່ານຕ້ອງການສຸ່ມເລກໃໝ່ບໍ?`)) regenerateCard(cardKey);
+        }
+
+        function regenerateCard(cardKey) {
+            const totalCells = gridSize * gridSize;
+            const centerIdx = Math.floor(totalCells / 2);
+            const pCard = playersData[activePlayer][cardKey];
+            
+            pCard.board = createBoardData();
+            pCard.marked = Array(totalCells).fill(false);
+            pCard.marked[centerIdx] = true;
+            pCard.winLine = [];
+            pCard.refreshCount++;
+            pCard.starIndex = getRandomStarIndex();
+
+            if (isAutoMarkEnabled) scheduleAutoMarkForCurrentDrawn(0);
+            renderBoards();
+        }
+
+        /* 🔥 [FIX 2: ແກ້ໄຂການກວດສອບ Bingo ແລະ ຊ່ອງ FREE] */
+        function checkWinCondition(playerIndex, cardKey) {
+            if (isCheckingWin) return;
+            isCheckingWin = true;
+
+            const card = playersData[playerIndex][cardKey];
+            const m = card.marked;
+            const mode = document.getElementById('patternSelect').value;
+            const allPatterns = getPatternsByMode(mode);
+            const centerIdx = Math.floor((gridSize * gridSize) / 2);
+            
+            let winningLinesCount = 0;
+            let winningIndices = [];
+
+            allPatterns.forEach(pattern => {
+                if (pattern.every(i => m[i])) {
+                    winningLinesCount++;
+                    winningIndices = winningIndices.concat(pattern);
+                }
+            });
+
+            if (winningLinesCount > 0) {
+                const uniqueWinIndices = [...new Set(winningIndices)];
+                let invalidNumbers = [];
+                let winningNumbersList = [];
+                
+                uniqueWinIndices.forEach(idx => {
+                    const cellVal = card.board[idx];
+                    if (idx !== centerIdx && typeof cellVal === 'number') {
+                        winningNumbersList.push(cellVal);
+                        if (!drawnHistory.includes(cellVal)) {
+                            invalidNumbers.push(cellVal);
+                        }
+                    }
+                });
+
+                if (invalidNumbers.length > 0) {
+                    playBeep(200, 'sawtooth', 0.4);
+                    alert(`🚨 [ BINGO ປອມ / ປັບຟາວ! ]\n\n👤 ຜູ້ຫຼິ້ນ: [${playersData[playerIndex].name}]\n❌ ເລກທີ່ຕິກຜິດ (ຍັງບໍ່ທັນອອກ): ${invalidNumbers.join(', ')}`);
+                    
+                    uniqueWinIndices.forEach(idx => {
+                        if (idx !== centerIdx && invalidNumbers.includes(card.board[idx])) card.marked[idx] = false;
+                    });
+
+                    card.winLine = [];
+                    isCheckingWin = false;
+                    return;
+                }
+
+                card.winLine = uniqueWinIndices;
+                const hasStarBonus = isStarModeEnabled && uniqueWinIndices.includes(card.starIndex);
+
+                stopAutoDraw();
+
+                if (currentRound <= maxRounds) {
+                    scoreMatrix[playerIndex][currentRound - 1] = true;
+                    renderScoreTables();
+                }
+
+                const winnerName = playersData[playerIndex].name;
+
+                gameRef.child('winner').set({
+                    winnerName: winnerName,
+                    playerIndex: playerIndex,
+                    cardName: cardKey,
+                    lineCount: winningLinesCount,
+                    winNumbers: winningNumbersList,
+                    hasBonus: hasStarBonus,
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                });
+
+                gameRef.child('chat').push({
+                    sender: '📢 ລະບົບແຈ້ງເຕືອນ',
+                    text: `🎉 🎉 ຜູ້ຫຼິ້ນ [${winnerName}] BINGO ແລ້ວ! ${hasStarBonus ? '⭐ (BONUS X2!) ⭐ ' : ''}(ກິນ ${winningLinesCount} ທາງ | ເລກ: ${winningNumbersList.length > 0 ? winningNumbersList.join(', ') : 'FREE'})`,
+                    isSystem: true
+                });
+
+                currentHostPlayer = playerIndex;
+                if (currentRound < maxRounds) currentRound++;
+                updateHostBadge();
+            } else {
+                card.winLine = [];
+            }
+            isCheckingWin = false;
+        }
+
+        function renderScoreTables() {
+            const halfPoint = Math.ceil(totalPlayersCount / 2);
+
+            ['headerBlue', 'headerRed'].forEach(headerId => {
+                const headerTr = document.getElementById(headerId);
+                headerTr.innerHTML = '<th class="col-no">#</th><th class="col-name">ຊື່</th>';
+                for (let r = 1; r <= maxRounds; r++) headerTr.innerHTML += `<th>${r}</th>`;
+                headerTr.innerHTML += '<th>ລວມ</th>';
+            });
+
+            function renderTableRows(tbodyId, startIdx, endIdx) {
+                const tbody = document.getElementById(tbodyId);
+                tbody.innerHTML = '';
+
+                for (let p = startIdx; p <= endIdx; p++) {
+                    const tr = document.createElement('tr');
+                    let rowSum = 0;
+
+                    let tdNo = `<td class="player-no">${p}</td>`;
+                    let currentVal = playersData[p] ? playersData[p].name : '';
+                    let tdName = `<td class="player-name-cell">
+                        <input type="text" class="name-input" value="${escapeHtml(currentVal)}" placeholder="ພິມຊື່..." oninput="onNameInputChange(${p}, this)" />
+                    </td>`;
+
+                    let tdRounds = '';
+                    for (let r = 0; r < maxRounds; r++) {
+                        const isChecked = scoreMatrix[p] ? scoreMatrix[p][r] : false;
+                        if (isChecked) rowSum++;
+                        tdRounds += `<td class="score-cell ${isChecked ? 'checked' : ''}" onclick="toggleCellScore(${p}, ${r})">${isChecked ? '✔' : ''}</td>`;
+                    }
+
+                    let tdTotal = `<td class="total-cell">${rowSum > 0 ? rowSum : '-'}</td>`;
+                    tr.innerHTML = tdNo + tdName + tdRounds + tdTotal;
+                    tbody.appendChild(tr);
+                }
+            }
+
+            renderTableRows('bodyBlue', 1, halfPoint);
+            renderTableRows('bodyRed', halfPoint + 1, totalPlayersCount);
+        }
+
+        function toggleCellScore(playerIdx, roundIdx) {
+            scoreMatrix[playerIdx][roundIdx] = !scoreMatrix[playerIdx][roundIdx];
+            renderScoreTables();
+        }
+
+        function confirmResetHistoryOnly() {
+            if (confirm("⚠️ ທ່ານຕ້ອງການເລີ່ມກົດເລກຮອບໃໝ່ບໍ?")) {
+                initCaller();
+                clearSearchNumber();
+                gameRef.child('state').set({ drawnHistory: [], lastDrawn: null });
+                gameRef.child('winner').remove();
+                renderBoards();
+            }
+        }
+
+        function handlePatternChange() {
+            for (let p = 1; p <= totalPlayersCount; p++) {
+                if (!playersData[p]) continue;
+                ['cardA', 'cardB'].forEach(cardKey => {
+                    playersData[p][cardKey].winLine = [];
+                });
+            }
+            renderBoards();
+        }
+
+        function resetGameFull() {
+            initCaller();
+            const totalCells = gridSize * gridSize;
+            const centerIdx = Math.floor(totalCells / 2);
+
+            for (let i = 1; i <= totalPlayersCount; i++) {
+                if (playersData[i]) {
+                    playersData[i].cardA.board = createBoardData();
+                    playersData[i].cardA.marked = Array(totalCells).fill(false);
+                    playersData[i].cardA.marked[centerIdx] = true;
+                    playersData[i].cardA.winLine = [];
+                    playersData[i].cardA.starIndex = getRandomStarIndex();
+
+                    playersData[i].cardB.board = createBoardData();
+                    playersData[i].cardB.marked = Array(totalCells).fill(false);
+                    playersData[i].cardB.marked[centerIdx] = true;
+                    playersData[i].cardB.winLine = [];
+                    playersData[i].cardB.starIndex = getRandomStarIndex();
+                }
+            }
+            gameRef.child('state').set({ drawnHistory: [], lastDrawn: null });
+            gameRef.child('winner').remove();
+            renderBoards();
+            clearSearchNumber();
+        }
+
+        // 💬 CHAT SYSTEM
+        let isChatOpen = false;
+        let unreadChatCount = 0;
+
+        function toggleChatBox() {
+            isChatOpen = !isChatOpen;
+            const chatContainer = document.getElementById('chatContainer');
+            chatContainer.style.display = isChatOpen ? 'flex' : 'none';
+            
+            if (isChatOpen) {
+                unreadChatCount = 0;
+                document.getElementById('chatBadgeCount').innerText = unreadChatCount;
+                const msgBox = document.getElementById('chatMessages');
+                msgBox.scrollTop = msgBox.scrollHeight;
+            }
+        }
+
+        function sendChatMessage() {
+            const inputElem = document.getElementById('chatInputText');
+            const text = inputElem.value.trim();
+            if (text === '') return;
+
+            const currentPName = playersData[activePlayer] ? playersData[activePlayer].name : `ຜູ້ຫຼິ້ນ ${activePlayer}`;
+            
+            gameRef.child('chat').push({
+                sender: currentPName,
+                text: text,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            });
+
+            inputElem.value = '';
+        }
+
+        function handleChatKeyPress(event) {
+            if (event.key === 'Enter') sendChatMessage();
+        }
+
+        gameRef.child('chat').limitToLast(30).on('child_added', (snapshot) => {
+            const data = snapshot.val();
+            if (!data) return;
+
+            const msgBox = document.getElementById('chatMessages');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `chat-message ${data.isSystem ? 'system-win' : ''}`;
+            msgDiv.innerHTML = `<span class="sender">${escapeHtml(data.sender)}:</span> ${escapeHtml(data.text)}`;
+            msgBox.appendChild(msgDiv);
+            msgBox.scrollTop = msgBox.scrollHeight;
+
+            if (!isChatOpen) {
+                unreadChatCount++;
+                document.getElementById('chatBadgeCount').innerText = unreadChatCount;
+            }
+        });
+
+        window.onload = function() {
+            initPlayers();
+            initCaller();
+            renderBoards();
+        };
+
+        window.onresize = function() {
+            renderBoards();
+        };
+    </script>
+</body>
+</html>
